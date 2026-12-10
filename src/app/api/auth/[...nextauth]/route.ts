@@ -1,6 +1,8 @@
 import NextAuth from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
+import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "../../../lib/supabaseClient";
+import { readBodyText } from "../../../lib/requestBody";
 
 const handler = NextAuth({
   providers: [
@@ -35,5 +37,14 @@ const handler = NextAuth({
   },
 });
 
-export { handler as GET, handler as POST };
+async function POST(req: NextRequest, context: { params: { nextauth: string[] } }) {
+  const result = await readBodyText(req);
+  if (!result.ok) {
+    return NextResponse.json({ message: result.message }, { status: result.status });
+  }
+
+  return handler(new NextRequest(req, { body: result.text }), context);
+}
+
+export { handler as GET, POST };
 
