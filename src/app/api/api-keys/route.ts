@@ -28,12 +28,16 @@ export async function POST(request: Request) {
   }
 
   const { name, limit } = await request.json();
+  if (!Number.isInteger(limit) || limit < 1) {
+    return NextResponse.json({ error: 'Limit must be a positive integer' }, { status: 400 });
+  }
+
   const newKeyValue = `dandi-${Date.now()}${Math.random().toString(36).substring(2, 15)}`;
 
   const { data, error } = await supabase
     .from('api_keys')
     .insert([
-      { name, value: newKeyValue, usage: 0, user_id: user.id }
+      { name, value: newKeyValue, usage: 0, limit, user_id: user.id }
     ])
     .select();
 
