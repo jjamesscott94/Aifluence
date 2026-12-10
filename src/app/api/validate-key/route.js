@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '../../lib/supabaseClient';
+import { readJsonBody } from '../../lib/requestBody';
 
 export async function POST(req) {
-  const { apiKey } = await req.json();
+  const parsed = await readJsonBody(req);
+  if (!parsed.ok) {
+    return NextResponse.json({ message: parsed.message }, { status: parsed.status });
+  }
+  const { apiKey } = parsed.body ?? {};
 
   try {
     const { data, error } = await supabase

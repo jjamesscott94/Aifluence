@@ -2,14 +2,20 @@ import { NextResponse } from 'next/server';
 import { summarizeReadme } from './chain';
 import { validateApiKey, incrementApiKeyUsage } from '../../lib/apiKeyUtils';
 import { getRepoInfo } from '../../lib/githubUtils';
+import { readJsonBody } from '../../lib/requestBody';
 
 export async function POST(req) {
-  const { githubUrl } = await req.json();
   const apiKey = req.headers.get('x-api-key');
 
   if (!apiKey) {
     return NextResponse.json({ message: 'API key is required' }, { status: 400 });
   }
+
+  const parsed = await readJsonBody(req);
+  if (!parsed.ok) {
+    return NextResponse.json({ message: parsed.message }, { status: parsed.status });
+  }
+  const { githubUrl } = parsed.body ?? {};
 
   try {
     const apiKeyData = await validateApiKey(apiKey);

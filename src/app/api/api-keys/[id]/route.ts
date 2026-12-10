@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/app/lib/auth';
 import { supabase } from '@/app/lib/supabaseClient';
+import { readJsonBody } from '@/app/lib/requestBody';
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   const user = await getSessionUser();
@@ -33,7 +34,11 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { name } = await request.json();
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.message }, { status: parsed.status });
+  }
+  const { name } = parsed.body ?? {};
 
   const { data, error } = await supabase
     .from('api_keys')
