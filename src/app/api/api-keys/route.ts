@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/app/lib/auth';
 import { supabase } from '@/app/lib/supabaseClient';
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
   }
 
   const { name, limit } = await request.json();
-  const newKeyValue = `dandi-${Date.now()}${Math.random().toString(36).substring(2, 15)}`;
+  const newKeyValue = `dandi-${randomBytes(32).toString('base64url')}`;
 
   const { data, error } = await supabase
     .from('api_keys')
