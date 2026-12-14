@@ -25,22 +25,50 @@ export async function validateApiKey(apiKey: string): Promise<ApiKeyData | null>
   }
 }
 
+const MAX_USAGE_UPDATE_ATTEMPTS = 5;
+
 export async function incrementApiKeyUsage(apiKeyData: ApiKeyData): Promise<{ success: boolean; message: string }> {
   try {
-    if (apiKeyData.usage >= apiKeyData.limit) {
-      return { success: false, message: 'Rate limit exceeded' };
+    let current: ApiKeyData | null = apiKeyData;
+
+    for (let attempt = 0; attempt < MAX_USAGE_UPDATE_ATTEMPTS; attempt++) {
+      if (!current) {
+        return { success: false, message: 'Invalid API key' };
+      }
+      if (current.usage >= current.limit) {
+        return { success: false, message: 'Rate limit exceeded' };
+      }
+
+      // Compare-and-swap on usage so concurrent requests cannot all spend the same remaining quota.
+      const { data: updated, error: updateError } = await supabase
+        .from('api_keys')
+        .update({ usage: current.usage + 1 })
+        .eq('id', current.id)
+        .eq('usage', current.usage)
+        .select('id');
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      if (updated && updated.length > 0) {
+        return { success: true, message: 'Usage incremented successfully' };
+      }
+
+      const { data: latest, error: readError } = await supabase
+        .from('api_keys')
+        .select('id, usage, limit')
+        .eq('id', current.id)
+        .maybeSingle();
+
+      if (readError) {
+        throw readError;
+      }
+
+      current = latest;
     }
 
-    const { error: updateError } = await supabase
-      .from('api_keys')
-      .update({ usage: apiKeyData.usage + 1 })
-      .eq('id', apiKeyData.id);
-
-    if (updateError) {
-      throw updateError;
-    }
-
-    return { success: true, message: 'Usage incremented successfully' };
+    return { success: false, message: 'Too many concurrent requests for this API key' };
   } catch (error) {
     console.error('Error incrementing API key usage:', error);
     throw error;
